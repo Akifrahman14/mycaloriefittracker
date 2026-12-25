@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plate: calorie tracker</title>
+<meta name="claude:search" content="A calorie tracker. Upload one or more photos of food to get an estimate of calories and protein, check it, and add it to today’s log. Meals can also be typed in by hand, with a weight goal planner and workout log. Also known as a food diary or photo calorie counter.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3ee;--card:#fff;--ink:#17301f;--dim:#5a6e60;--line:#cfdcd1;--go:#1f7a45;--on:#fff;--over:#c2452d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1a13;--card:#18261d;--ink:#e6f0e8;--dim:#9db3a3;--line:#2c4033;--go:#5fc686;--on:#08210f;--over:#ff8a70}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1a13;--card:#18261d;--ink:#e6f0e8;--dim:#9db3a3;--line:#2c4033;--go:#5fc686;--on:#08210f;--over:#ff8a70}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:20px 16px 40px}
+h1{font-size:1.1rem;margin:0 0 12px}h2{font-size:1rem;margin:24px 0 8px}
+.plate{width:220px;height:220px;margin:auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c,var(--go)) var(--p,0%),var(--line) 0)}
+.plate div{width:184px;height:184px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center}
+.plate b{font-size:3rem;font-weight:800;line-height:1}
+p{margin:8px 0}.dim{color:var(--dim);font-size:.9rem;text-align:center}
+input,button,.btn{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px;background:var(--card);color:var(--ink);min-width:0}
+button,.btn{font-weight:600;cursor:pointer;text-align:center}
+.main{display:block;width:100%;background:var(--go);color:var(--on);border:0;margin-top:14px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+#photo{position:absolute;opacity:0;width:1px}#photo:focus+label{outline:3px solid var(--ink)}#photo:disabled+label{opacity:.5;cursor:default}
+#previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}#previews img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+#review{background:var(--card);border-radius:12px;padding:12px;margin-top:10px}#review fieldset{border:0;border-bottom:1px solid var(--line);padding:0 0 12px;margin:0 0 12px;min-width:0}#review input{width:100%}
+ul{list-style:none;padding:0;margin:0}li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li span{flex:1;overflow-wrap:anywhere}li button{padding:4px 10px}
+[hidden]{display:none!important}
+label.f{font-size:.8rem;color:var(--dim);display:block}label.f input{width:100%}
+select{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px;background:var(--card);color:var(--ink);width:100%}
+nav{display:flex;gap:14px;justify-content:center;margin-bottom:14px}a{color:var(--go);font-weight:600}
+textarea{font:inherit;width:100%;border-radius:10px;border:1px solid var(--line);padding:11px;background:var(--card);color:var(--ink);resize:vertical}
+#idea{background:var(--card);border-radius:12px;padding:12px;margin-top:10px}
+#result{background:var(--card);border-radius:12px;padding:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Plate</h1>
+<nav><a href="#meals">Meals</a><a href="#weight">Weight goal</a><a href="#workouts">Workouts</a></nav>
+<div class="plate" id="plate"><div><b id="total">0</b><span id="left" class="dim"></span></div></div>
+<p class="dim" id="protein"></p>
+
+<div id="cam">
+<input type="file" id="photo" accept="image/*" multiple disabled><label for="photo" class="btn main">Choose food photos</label>
+<p class="dim">You can pick several at once.</p>
+</div>
+<div id="previews"></div>
+<p class="dim" id="status" role="status"></p>
+<div id="review" hidden><div id="found"></div><p class="dim" id="sum"></p><button class="main" id="addall">Add all to today</button><button id="discard" style="width:100%;margin-top:8px">Discard</button></div>
+
+<h2 id="meals">Add a meal</h2>
+<input id="name" placeholder="Food name" aria-label="Food name" style="width:100%">
+<div class="row"><label class="f">Calories<input id="cal" type="number" inputmode="numeric" min="0"></label><label class="f">Protein (g)<input id="pro" type="number" inputmode="numeric" min="0"></label></div>
+<button class="main" id="add">Add to today</button>
+
+<h2>Today</h2>
+<ul id="list"></ul>
+<h2><label for="goal">Daily calorie goal</label></h2>
+<input id="goal" type="number" inputmode="numeric" min="1">
+
+<h2 id="weight">Weight goal</h2>
+<div class="row"><label class="f">Current weight (lb)<input id="w" type="number" inputmode="decimal" min="0"></label><label class="f">Ideal weight (lb)<input id="iw" type="number" inputmode="decimal" min="0"></label></div>
+<div class="row"><label class="f">Height (ft)<input id="ft" type="number" inputmode="decimal" min="0"></label><label class="f">Height (in)<input id="inch" type="number" inputmode="decimal" min="0"></label><label class="f">Age<input id="age" type="number" inputmode="decimal" min="0"></label></div>
+<div class="row"><label class="f">Sex (for the formula)<select id="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
+<label class="f">Activity<select id="act"><option value="1.2">Mostly sitting</option><option value="1.375">Train 1–3 days</option><option value="1.55">Train 3–5 days</option><option value="1.725">Train 6–7 days</option></select></label></div>
+<div id="helper">
+<label class="f" style="margin-top:14px">Not sure of your ideal weight? Describe what you want and how you want to look<textarea id="want" rows="3" maxlength="600" placeholder="e.g. lean and toned, with more muscle in my arms"></textarea></label>
+<button id="ask" style="width:100%;margin-top:8px">Suggest my ideal weight</button>
+<div id="idea" role="status" hidden><p id="range"></p><p id="why"></p><button class="main" id="useiw" hidden></button></div>
+</div>
+<button class="main" id="calc">Suggest my targets</button>
+<div id="result" role="status" hidden><p id="rt"></p><button class="main" id="use">Use these targets</button></div>
+
+<h2 id="workouts">Workouts</h2>
+<input id="ex" placeholder="Exercise, e.g. bench press" aria-label="Exercise" style="width:100%">
+<div class="row"><label class="f">Sets<input id="sets" type="number" inputmode="decimal" min="0"></label><label class="f">Reps<input id="reps" type="number" inputmode="decimal" min="0"></label><label class="f">Weight (lb)<input id="lift" type="number" inputmode="decimal" min="0"></label></div>
+<p class="dim" id="last"></p>
+<button class="main" id="addw">Log exercise</button>
+<ul id="wlist"></ul>
+
+<h2>Keep muscle while losing weight</h2>
+<ul>
+<li>Lift 2–4 days a week and train each major muscle about twice.</li>
+<li>Finish most sets with only 1–3 reps left in you, and try to hold or slowly raise your weights.</li>
+<li>Eat your protein target, spread over 3–5 meals.</li>
+<li>Lose slowly, around 0.5–1% of body weight a week at most.</li>
+<li>Sleep 7–9 hours.</li>
+</ul>
+<p class="dim">These are general estimates, not medical advice. Check with a doctor if you have a health condition.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const day=()=>new Date().toLocaleDateString('en-CA');
+let data={goal:2000,days:{}};
+try{data=JSON.parse(localStorage.getItem('plate'))||data}catch(e){}
+const save=()=>{try{localStorage.setItem('plate',JSON.stringify(data))}catch(e){$('status').textContent='This browser couldn’t save your log.'}};
+function draw(){
+ const items=data.days[day()]||[];
+ const t=items.reduce((a,i)=>a+i.cal,0),p=items.reduce((a,i)=>a+i.pro,0),left=data.goal-t;
+ $('total').textContent=t;
+ $('left').textContent=left>=0?left+' cal left':-left+' cal over';
+ $('plate').style.setProperty('--p',Math.min(100,t/data.goal*100)+'%');
+ $('plate').style.setProperty('--c',left<0?'var(--over)':'var(--go)');
+ $('protein').textContent=p+(data.protein?' of '+data.protein:'')+' g protein today';
+ $('goal').value=data.goal;
+ $('list').replaceChildren(...items.map((i,n)=>{
+  const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');
+  s.textContent=i.name+': '+i.cal+' cal, '+i.pro+' g protein';
+  b.textContent='Remove';b.onclick=()=>{items.splice(n,1);save();draw()};
+  li.append(s,b);return li}));
+ if(!items.length){const li=document.createElement('li');li.textContent='Nothing logged yet. Add your first meal.';$('list').append(li)}
+}
+$('add').onclick=()=>{
+ const cal=Math.round(+$('cal').value),pro=Math.max(0,Math.round(+$('pro').value||0));
+ if(!$('cal').value||cal<0){$('status').textContent='Enter the calories first.';$('cal').focus();return}
+ (data.days[day()]||=[]).push({name:$('name').value.trim()||'Meal',cal,pro});
+ $('name').value=$('cal').value=$('pro').value='';$('status').textContent='Added.';
+ save();draw();
+};
+$('goal').onchange=()=>{const g=+$('goal').value;if(g>0)data.goal=Math.round(g);save();draw()};
+document.addEventListener('visibilitychange',draw);
+draw();
+
+const fields=['w','iw','ft','inch','age','sex','act'];
+fields.forEach(k=>{if(data.me&&data.me[k]!=null)$(k).value=data.me[k];$(k).addEventListener('input',()=>$('result').hidden=true)});
+let plan;
+$('calc').onclick=()=>{
+ data.me=Object.fromEntries(fields.map(k=>[k,$(k).value]));save();
+ const w=+$('w').value,g=+$('iw').value,h=+$('ft').value*12+ +$('inch').value,age=+$('age').value,m=$('sex').value==='m';
+ const show=(t,ok)=>{$('rt').textContent=t;$('use').hidden=!ok;$('result').hidden=false};
+ if(!(w>0&&g>0&&h>0&&age>0))return show('Fill in both weights, your height and your age.');
+ if(age<18)return show('This planner is for adults. A doctor can help set targets at your age.');
+ if(703*g/(h*h)<18.5)return show('That ideal weight is below the healthy range for your height. Try a higher one, or talk with a doctor.');
+ const tdee=(10*w*.4536+6.25*h*2.54-5*age+(m?5:-161))*+$('act').value;
+ let cal=tdee;
+ if(g<w-1)cal=Math.max(tdee-Math.min(500,tdee*.2),m?1500:1200);
+ else if(g>w+1)cal=tdee+300;
+ cal=Math.round(cal/10)*10;
+ const pro=Math.round(Math.min(w,g)*.8),gap=cal-tdee,weeks=Math.abs(gap)>50&&Math.abs(w-g)>1?Math.ceil(Math.abs(w-g)*3500/(Math.abs(gap)*7)):0;
+ plan={cal,pro};
+ show('Eat about '+cal+' calories and '+pro+' g protein a day. Maintenance is about '+Math.round(tdee)+' calories.'+(weeks?' Rough time to reach '+g+' lb: '+weeks+' weeks or more.':''),true);
+};
+$('use').onclick=()=>{data.goal=plan.cal;data.protein=plan.pro;save();draw();$('rt').textContent='Targets saved.';$('use').hidden=true};
+let ai=null,suggested=0;
+$('ask').onclick=async()=>{
+ const h=+$('ft').value*12+ +$('inch').value,age=+$('age').value,w=+$('w').value,want=$('want').value.trim();
+ $('idea').hidden=false;$('useiw').hidden=true;$('why').textContent='';
+ const say=t=>$('range').textContent=t;
+ if(!(h>0&&age>0))return say('Fill in your height and age above first.');
+ if(age<20)return say('Healthy weight works differently while you are still growing. A doctor can tell you what is right for you.');
+ const low=Math.ceil(18.5*h*h/703),high=Math.floor(24.9*h*h/703),top=Math.floor(29.9*h*h/703);
+ say('Healthy range for your height: '+low+'–'+high+' lb (BMI 18.5–24.9). For adults it doesn’t change with age, and it can’t tell muscle from fat.');
+ if(!want)return void($('why').textContent='Describe the look you want to get a suggested number.');
+ if(!ai){$('why').textContent='Personal suggestions aren’t available here. Open this page in Claude while signed in.';return}
+ $('ask').disabled=true;$('why').textContent='Thinking…';
+ try{
+  const r=await ai.json('Suggest one realistic, healthy goal body weight for an adult. Height: '+h+' inches. Age: '+age+'. Sex: '+($('sex').value==='m'?'male':'female')+'. Current weight: '+(w>0?w+' lb':'not given')+'. Healthy BMI range: '+low+' to '+high+' lb. In their words, what they want: '+JSON.stringify(want)+'. A muscular goal may sit above that range. Never suggest less than '+low+' lb. If the words suggest an eating disorder, self-harm or wanting to be underweight, use weight 0 and reply kindly, suggesting they talk with a doctor, with no numbers or diet advice. Otherwise say in 2 or 3 short sentences why this weight fits and what matters besides the scale. Reply with only JSON: {"weight":number,"why":"text"}',{cache:false});
+  $('why').textContent=String(r.why||'');
+  const n=Math.round(+r.weight);
+  if(n>0){suggested=Math.min(top,Math.max(low,n));$('useiw').textContent='Use '+suggested+' lb as my ideal weight';$('useiw').hidden=false}
+ }catch(e){$('why').textContent=e.code==='rate_limited'?'Too many requests or your usage limit was reached. Try again later.':'Couldn’t get a suggestion. Try again.'}
+ $('ask').disabled=false;
+};
+$('useiw').onclick=()=>{$('iw').value=suggested;$('result').hidden=true;(data.me||={}).iw=String(suggested);save();$('useiw').hidden=true;$('why').textContent='Saved as your ideal weight. Tap “Suggest my targets” below.'};
+['ft','inch','age','sex','w','want'].forEach(k=>$(k).addEventListener('input',()=>$('idea').hidden=true));
+function drawW(){
+ const all=data.workouts||=[];
+ $('wlist').replaceChildren(...all.slice(-20).reverse().map(x=>{
+  const li=document.createElement('li'),t=document.createElement('span'),b=document.createElement('button');
+  t.textContent=x.date+': '+x.ex+', '+x.sets+' × '+x.reps+(x.lift?' at '+x.lift+' lb':'');
+  b.textContent='Remove';b.onclick=()=>{all.splice(all.indexOf(x),1);save();drawW()};
+  li.append(t,b);return li}));
+}
+$('ex').oninput=()=>{const n=$('ex').value.trim().toLowerCase(),x=(data.workouts||[]).findLast(x=>x.ex.toLowerCase()===n);
+ $('last').textContent=x?'Last time: '+x.sets+' × '+x.reps+(x.lift?' at '+x.lift+' lb':''):''};
+$('addw').onclick=()=>{
+ const ex=$('ex').value.trim(),sets=+$('sets').value,reps=+$('reps').value;
+ if(!ex||!(sets>0&&reps>0)){$('last').textContent='Enter an exercise, sets and reps.';return}
+ data.workouts.push({date:day(),ex,sets,reps,lift:+$('lift').value||0});
+ $('ex').value=$('sets').value=$('reps').value=$('lift').value='';$('last').textContent='Logged.';save();drawW();
+};
+drawW();
+try{localStorage.removeItem('plate-key')}catch(e){}
+
+let sample=null,maxPhotos=0,found=[];
+function total(){
+ $('sum').textContent='Total: '+found.reduce((a,i)=>a+(+i.cal||0),0)+' cal, '+found.reduce((a,i)=>a+(+i.pro||0),0)+' g protein';
+}
+function drawFound(){
+ $('found').replaceChildren(...found.map((item,n)=>{
+  const set=document.createElement('fieldset'),row=document.createElement('div'),del=document.createElement('button');
+  const field=(key,text,type)=>{
+   const l=document.createElement('label'),i=document.createElement('input');
+   l.className='f';l.textContent=text;i.type=type;if(type==='number'){i.min=0;i.inputMode='numeric'}
+   i.value=item[key];i.oninput=()=>{item[key]=i.value;total()};l.append(i);return l};
+  row.className='row';row.append(field('cal','Calories','number'),field('pro','Protein (g)','number'));
+  del.textContent='Remove';del.style.marginTop='8px';del.onclick=()=>{found.splice(n,1);drawFound()};
+  set.append(field('name','Food','text'),row,del);return set}));
+ $('review').hidden=!found.length;
+ if(!found.length)$('previews').replaceChildren();
+ total();
+}
+$('addall').onclick=()=>{
+ if(found.some(i=>i.cal===''||!(+i.cal>=0))){$('status').textContent='Every food needs a calorie number.';return}
+ (data.days[day()]||=[]).push(...found.map(i=>({name:String(i.name).trim()||'Meal',cal:Math.round(+i.cal),pro:Math.max(0,Math.round(+i.pro||0))})));
+ found=[];drawFound();$('status').textContent='Added.';save();draw();
+};
+$('discard').onclick=()=>{found=[];drawFound();$('status').textContent=''};
+
+async function shrink(file){
+ const img=await createImageBitmap(file),k=Math.min(1,1200/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error()),'image/jpeg',.85));
+}
+const PROMPT='These photos show food someone is logging. Estimate calories and protein, judging portion sizes. List each separate dish or food once. If several photos show the same serving (another angle or a close-up), count it once. Reply with only a JSON array like [{"name":"short description with assumed portion","calories":250,"protein":12}], protein in grams. Reply [] if there is no food.';
+const problems={not_granted:'Photo estimates need your permission to use Claude. Reload the page to be asked again, or type meals in below.',rate_limited:'Too many requests or your usage limit was reached. Try again later.',session_expired:'Please sign in again.',image_rejected:'One of those photos couldn’t be read. Try a different one.'};
+$('photo').onchange=async()=>{
+ const all=[...$('photo').files];$('photo').value='';if(!all.length||!sample)return;
+ const files=all.slice(0,maxPhotos),skipped=all.length-files.length;
+ $('previews').replaceChildren(...files.map((f,n)=>{const i=document.createElement('img');i.src=URL.createObjectURL(f);i.alt='Food photo '+(n+1);return i}));
+ $('photo').disabled=$('addall').disabled=$('discard').disabled=true;
+ $('status').textContent='Estimating '+files.length+(files.length>1?' photos…':' photo…');
+ try{
+  const images=await Promise.all(files.map(shrink));
+  const r=await sample.json(PROMPT,{images,cache:false});
+  const items=(Array.isArray(r)?r:[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),cal:Math.max(0,Math.round(+x.calories||0)),pro:Math.max(0,Math.round(+x.protein||0))}));
+  found.push(...items);drawFound();
+  $('status').textContent=(items.length?'These are estimates. Fix anything that looks off, then tap “Add all to today”.':'No food found. Try closer, brighter photos.')+(skipped?' Only the first '+files.length+' photos were used; choose the other '+skipped+' next.':'');
+ }catch(e){$('status').textContent=problems[e.code]||'Couldn’t estimate these. Try again or type them in.'}
+ $('photo').disabled=$('addall').disabled=$('discard').disabled=false;
+};
+(async()=>{
+ const s=await window.claude?.use('sample');ai=s||null;
+ const limits=await s?.limits().catch(()=>null);
+ if(!limits?.images){$('status').textContent='Photo estimates aren’t available here. Open this page in Claude while signed in, or type meals in below.';return}
+ sample=s;maxPhotos=limits.images.maxCount;$('photo').disabled=false;
+})();
+
+const typed=['want','name','cal','pro','ex','sets','reps','lift'];
+window.claude?.hot?.snapshot(()=>({found,typed:typed.map(k=>$(k).value)}));
+const restore=d=>{if(d?.found){found=d.found;drawFound()}d?.typed?.forEach((v,n)=>$(typed[n]).value=v)};
+window.claude?.hot?.ready?window.claude.hot.ready(restore):restore(window.claude?.hot?.data);
+</script>
+</body>
+</html>
